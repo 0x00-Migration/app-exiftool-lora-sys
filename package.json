@@ -1,11 +1,13 @@
 {
-  "name": "my-app",
+  "name": "app-exiftool-lora-sys",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "acdev dev",
     "build": "acdev build",
-    "check": "acdev check"
+    "check": "acdev check",
+    "test": "bun test tests",
+    "fetch:binaries": "sh scripts/fetch-binaries.sh"
   },
   "devDependencies": {
     "@acde/api": "file:./.acde-sdk"

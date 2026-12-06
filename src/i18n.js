@@ -23,4 +23,7 @@ export function t(key, values = {}) {
 export function translate(root = document) {
   document.documentElement.lang = locale
   for (const element of root.querySelectorAll('[data-i18n]')) element.textContent = t(element.dataset.i18n)
+  for (const element of root.querySelectorAll('[data-i18n-placeholder]')) {
+    element.setAttribute('placeholder', t(element.dataset.i18nPlaceholder))
+  }
 }

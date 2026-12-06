@@ -1,5 +1,7 @@
-import { locale, t, translate } from './i18n.js'
+import { translate } from './i18n.js'
+import { mount } from './frontend/app.js'
+import { registerActions } from './frontend/actions.js'
 
 translate()
-const time = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date())
-document.querySelector('#status').textContent = t('status', { language: navigator.language, time })
+mount()
+registerActions()

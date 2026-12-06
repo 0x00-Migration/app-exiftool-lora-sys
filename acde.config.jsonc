@@ -1,27 +1,127 @@
 {
   "$schema": "./acde.config.schema.json",
-  // A window app: a plain web page (index.html), with an optional backend in server.ts. System features come from
-  // acde:* modules (import { fs } from 'acde:fs'), granted by capabilities. For editor types write
-  // /// <reference types="@acde/api/app" /> (the app modules; shell modules are only for desktops and their own apps).
+  // A window app: a plain web page (index.html) plus a Bun backend (src/server.js)
+  // that runs the bundled ExifTool engine. System features come from acde:*
+  // modules, granted by capabilities.
   "type": "app",
-  "id": "my-app",
-  "label": "My App",
-  // icon: a freedesktop icon name (application-x-executable, accessories-calculator …) or an .svg / .png in the project (like "icon.svg"),
-  // copied into the package at build time.
-  "icon": "application-x-executable",
+  "id": "exiftool",
+  "label": "ExifTool",
+  // A themeable photo icon; falls back to the system image icon when the theme has no match.
+  "icon": "image-x-generic",
   "entry": "index.html",
-  // capabilities: the system features the app uses. "fs": true gives the app's private folder and the folders the user
-  // picks for it; name public places in fs.roots, and declaring one is what gives the app access to it:
-  // "fs": { "roots": ["documents"] }
-  // (desktop, documents, downloads, music, pictures, videos).
-  "capabilities": {},
-  // optional: capabilities the app can run without; they are not imported statically but taken with
-  // await import('acde:<name>'), which rejects where the platform lacks them.
+  // "fs": true gives the app its private folder and every folder the user picks.
+  // Naming the pictures root also lets the user browse the Pictures place without a chooser.
+  "capabilities": {
+    "fs": { "roots": ["pictures"] }
+  },
   "optional": [],
-  // services: desktop services the app uses (import 'acde:<name>'); not the name of a system module.
   "services": [],
-  // requests: the private requests the app accepts (another app calls open('my-app', { kind: '<name>' }));
-  // schemes: the URL schemes whose links it opens (lower case, without the colon).
   "requests": [],
-  "schemes": []
+  "schemes": [],
+  // The Bun backend that runs the bundled Perl + ExifTool. acde build copies the
+  // project's public/ tree to the package web root and starts this entry as the app server.
+  "backend": { "entry": "src/server.js" },
+  // Operations the system operator and agents can call. Every handler runs in the
+  // page (src/frontend/actions.js) over the same backend API the window uses, so
+  // files always pass through the granted fs capability. A target is a granted
+  // root id plus a path inside it; the default root is the Pictures place.
+  "actions": [
+    {
+      "name": "inspect_photo",
+      "description": "Read the metadata of one photo inside a granted root (by default the Pictures place). Returns the file facts, grouped tags, and any warnings.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "root": { "type": "string", "description": "Granted root id; defaults to \"pictures\"" },
+          "path": { "type": "string", "description": "Path inside the root, e.g. 2024/trip.jpg (no leading slash)" }
+        },
+        "required": ["path"],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "file": { "type": "object" },
+          "tags": { "type": "object" },
+          "warnings": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": ["file", "tags"]
+      },
+      "annotations": { "readOnly": true, "toolRisk": "readOnly" }
+    },
+    {
+      "name": "set_capture_time",
+      "description": "Set the capture time (EXIF DateTimeOriginal) of one photo. The value must be 'YYYY:MM:DD HH:MM:SS' with an optional '+HH:MM'/'−HH:MM' offset. The photo is re-read with ExifTool after saving to confirm the change; other tags are preserved.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "root": { "type": "string", "description": "Granted root id; defaults to \"pictures\"" },
+          "path": { "type": "string", "description": "Path inside the root, e.g. 2024/trip.jpg (no leading slash)" },
+          "datetime": { "type": "string", "description": "New capture time, e.g. 2021:05:04 10:20:30+08:00" }
+        },
+        "required": ["path", "datetime"],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "before": { "type": "string" },
+          "after": { "type": "string" },
+          "verified": { "type": "boolean" }
+        },
+        "required": ["after", "verified"]
+      },
+      "annotations": { "destructive": false, "toolRisk": "risky" }
+    },
+    {
+      "name": "remove_gps",
+      "description": "Remove all GPS metadata from one photo so its capture location is no longer stored. The photo is re-read with ExifTool after saving to confirm no GPS tags remain; image data and other tags are preserved.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "root": { "type": "string", "description": "Granted root id; defaults to \"pictures\"" },
+          "path": { "type": "string", "description": "Path inside the root, e.g. 2024/trip.jpg (no leading slash)" }
+        },
+        "required": ["path"],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "removed": { "type": "array", "items": { "type": "string" } },
+          "verified": { "type": "boolean" }
+        },
+        "required": ["verified"]
+      },
+      "annotations": { "destructive": true, "toolRisk": "destructive" }
+    },
+    {
+      "name": "batch_process",
+      "description": "Apply one operation to many photos in a granted folder or an explicit path list, both relative to a granted root (by default the Pictures place). Operation is 'set_capture_time' (needs datetime) or 'remove_gps'. Reports progress and returns a per-file result list. A file that fails does not stop the rest.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "root": { "type": "string", "description": "Granted root id; defaults to \"pictures\"" },
+          "operation": { "type": "string", "enum": ["set_capture_time", "remove_gps"] },
+          "directory": { "type": "string", "description": "Folder inside the root to process (non-recursive); \"\" means the root itself" },
+          "paths": { "type": "array", "items": { "type": "string" }, "description": "Explicit photo paths inside the root, used when directory is omitted" },
+          "datetime": { "type": "string", "description": "Capture time for set_capture_time" }
+        },
+        "required": ["operation"],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "total": { "type": "number" },
+          "succeeded": { "type": "number" },
+          "failed": { "type": "number" },
+          "results": { "type": "array", "items": { "type": "object" } }
+        },
+        "required": ["total", "results"]
+      },
+      "annotations": { "destructive": false, "toolRisk": "risky" },
+      "longRunning": true
+    }
+  ]
 }
