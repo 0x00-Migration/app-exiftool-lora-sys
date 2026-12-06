@@ -12,6 +12,14 @@ export function isImageName(name) {
   return IMAGE_EXT.test(name)
 }
 
+function sameBytes(a, b) {
+  if (!a || !b || a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false
+  }
+  return true
+}
+
 // A photo source is a granted root id plus a path inside it: the Pictures place,
 // the app's private folder, or a folder the user picked. Dopame hands regular
 // apps roots and paths relative to them, never absolute host paths, so every
@@ -78,7 +86,9 @@ export async function listPlace(rootId, { maxDepth = 3, limit = 500 } = {}) {
 }
 
 // Read fresh bytes, run the engine, write back with a version check, then read
-// again so the returned metadata describes the file actually on disk.
+// again so the returned metadata describes the file actually on disk. The
+// re-read must be byte-identical to the verified result; a short write or a
+// transformation on the way to disk is a failure, not a success.
 // Nothing is written unless the engine verified the change landed.
 export async function applyEdit(source, op, datetime) {
   const before = await readSource(source)
@@ -91,6 +101,9 @@ export async function applyEdit(source, op, datetime) {
   await fs.writeFile(source.root, source.path, result.bytes, { ifVersion: before.version })
 
   const after = await readSource(source)
+  if (!sameBytes(after.data, result.bytes)) {
+    throw new Error('The file on disk does not match the verified result')
+  }
   const meta = await inspectSource(source, after)
 
   return {
@@ -112,10 +125,14 @@ export async function applyEdit(source, op, datetime) {
 }
 
 // Put previously-read bytes back (undo). Version-checked so a concurrent change
-// is not silently overwritten, then re-read and re-inspect the file.
+// is not silently overwritten, then re-read and re-inspect the file. The re-read
+// must match the bytes we restored before undo reports success.
 export async function restoreBytes(source, bytes, version) {
   await fs.writeFile(source.root, source.path, bytes, { ifVersion: version })
   const after = await readSource(source)
+  if (!sameBytes(after.data, bytes)) {
+    throw new Error('The restored file does not match the saved bytes')
+  }
   const meta = await inspectSource(source, after)
   return { ok: true, meta, bytes: after.data, version: after.version, size: after.size }
 }

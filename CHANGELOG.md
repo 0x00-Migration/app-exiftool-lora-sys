@@ -36,3 +36,20 @@ The format follows Keep a Changelog, and this project uses semantic versioning.
 - The package build rejected two Perl aliases that point outside the package; the fetch script
   removes them.
 - The folder picker's writable root was not matched by the old filter, which reported no root.
+- GPS removal missed coordinates stored by XMP IPTC Extension (`LocationCreatedGPSLatitude`), so the
+  edit reported success while coordinates remained. Detection and removal now match any GPS tag.
+- An offset already present in a file survived an edit that supplied no offset, while the result
+  claimed success. An empty offset now clears the tag.
+- Undo restored the bytes of whatever photo was selected at click time instead of the bytes that
+  were edited, and the file list could switch photos during a save. Undo now uses the edited file's
+  bytes and selection is blocked while an edit runs.
+- A batch marked `batch_process` as non-destructive although its `remove_gps` operation deletes
+  metadata; the action now declares the destructive risk.
+- The folder picker resolved the granted root by label only, which could pick an older same-named
+  folder. It now prefers the root that appeared after the picker opened.
+- A successful write was re-read without comparing the result, and undo reported success
+  unconditionally. Both now compare the re-read bytes with the expected bytes.
+- The page never checked whether action registration succeeded. It now reports a failure instead of
+  running with silently missing actions.
+- Batch runs kept every original photo in page memory for undo, although only the active photo can
+  be undone. Only the active photo's original is retained.

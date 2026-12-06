@@ -35,6 +35,7 @@ mock.module('acde:actions', () => ({
 }))
 
 const originalFetch = globalThis.fetch
+let engineVerified = true
 
 function json(body) {
   return new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
@@ -47,7 +48,7 @@ beforeAll(async () => {
       updateOps.push(url.searchParams.get('op'))
       return json({
         ok: true,
-        verified: true,
+        verified: engineVerified,
         offsetStored: true,
         before: '2001:02:03 04:05:06+00:00',
         after: '2022:05:06 07:08:09+00:00',
@@ -126,6 +127,21 @@ describe('actions', () => {
     expect(result.ok).toBe(true)
     expect(updateOps).toEqual(['gps'])
     expect(result.output.results.map((item) => item.name)).toEqual(['alpha.jpg'])
+  })
+
+  test('does not write when the engine did not verify the change', async () => {
+    clear()
+    engineVerified = false
+    try {
+      const result = await handlers.get('set_capture_time')({
+        path: 'alpha.jpg',
+        datetime: '2022-05-06 07:08:09',
+      })
+      expect(result.error.code).toBe('not_verified')
+      expect(writes.length).toBe(0)
+    } finally {
+      engineVerified = true
+    }
   })
 
   test('rejects absolute paths and unknown arguments', async () => {

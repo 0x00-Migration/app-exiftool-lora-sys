@@ -107,6 +107,9 @@ function composeTime(core, offset) {
   return `${core}${offset || ''}`
 }
 
+// Match "GPS" anywhere in the tag name: EXIF uses GPSLatitude, while XMP IPTC
+// Extension stores the same coordinates as LocationCreatedGPSLatitude. Composite
+// tags are derived from others, so clearing the source tags clears them too.
 function geoKeys(tags) {
   return Object.keys(tags).filter((key) => {
     const cut = key.lastIndexOf(':')
@@ -114,7 +117,7 @@ function geoKeys(tags) {
     const group = key.slice(0, cut)
     const tag = key.slice(cut + 1)
     if (group === 'Composite') return false
-    return /^GPS/i.test(tag) || tag === 'Location' || tag === 'LocationCreated'
+    return tag.includes('GPS') || tag === 'Location' || tag === 'LocationCreated'
   })
 }
 
@@ -142,20 +145,41 @@ export async function inspect(bytes, name) {
 
 // Decimal coordinates, for linking out to a map. ExifTool's normal display is
 // degrees/minutes/seconds text, so ask for -n only when GPS tags are present.
+// EXIF stores the hemisphere separately in the Ref tags; IPTC-Ext coordinates
+// are already signed.
 async function readPosition(file, tags) {
-  const hasGps = Object.keys(tags).some((k) => /^GPS:|^Composite:GPS/.test(k))
+  const hasGps = Object.keys(tags).some((key) => key.slice(key.lastIndexOf(':') + 1).includes('GPS'))
   if (!hasGps) return null
   const b = binaries()
   const res = await run(
     b.perl,
-    [b.exiftool, '-j', '-n', '-charset', 'filename=UTF8', '-GPSLatitude', '-GPSLongitude', file],
+    [
+      b.exiftool,
+      '-j',
+      '-n',
+      '-charset',
+      'filename=UTF8',
+      '-GPSLatitude',
+      '-GPSLatitudeRef',
+      '-GPSLongitude',
+      '-GPSLongitudeRef',
+      '-XMP-iptcExt:LocationCreatedGPSLatitude',
+      '-XMP-iptcExt:LocationCreatedGPSLongitude',
+      file,
+    ],
     { timeout: OP_TIMEOUT },
   )
   if (res.code !== 0) return null
   try {
     const obj = JSON.parse(res.stdout)?.[0]
-    const lat = Number(obj?.GPSLatitude)
-    const lon = Number(obj?.GPSLongitude)
+    const exifLat = Number(obj?.GPSLatitude)
+    const exifLon = Number(obj?.GPSLongitude)
+    let lat = Number.isFinite(exifLat) ? exifLat : Number(obj?.LocationCreatedGPSLatitude)
+    let lon = Number.isFinite(exifLon) ? exifLon : Number(obj?.LocationCreatedGPSLongitude)
+    if (Number.isFinite(exifLat)) {
+      if (String(obj?.GPSLatitudeRef || '').toUpperCase() === 'S') lat = -Math.abs(lat)
+      if (String(obj?.GPSLongitudeRef || '').toUpperCase() === 'W') lon = -Math.abs(lon)
+    }
     return Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null
   } catch {
     return null
@@ -185,8 +209,9 @@ export async function updateTime(bytes, name, datetimeInput) {
       `-DateTimeOriginal=${core}`,
     ]
     // EXIF DateTimeOriginal has no timezone field; the offset lives in a
-    // companion tag. Writing it keeps the "+08:00" the user asked for.
-    if (offset) args.push(`-OffsetTimeOriginal=${offset}`)
+    // companion tag. An empty value clears an offset the file already had, so
+    // the stored time always matches what the caller asked for.
+    args.push(`-OffsetTimeOriginal=${offset ?? ''}`)
     args.push(file)
     const res = await run(b.perl, args, { timeout: OP_TIMEOUT })
     if (res.code !== 0) {
@@ -194,11 +219,11 @@ export async function updateTime(bytes, name, datetimeInput) {
     }
     const afterTags = await readTags(file)
     const afterCore = dateTimeOriginal(afterTags)
-    const afterOffset = offsetOriginal(afterTags)
+    const afterOffset = offsetOriginal(afterTags) || null
     const after = composeTime(afterCore, afterOffset)
     const warnings = await collectWarnings(file)
     const verified = afterCore === core
-    const offsetStored = offset ? afterOffset === offset : true
+    const offsetStored = afterOffset === (offset || null)
     return { before, after, verified, offsetStored, warnings, data: readFileSync(file) }
   })
 }

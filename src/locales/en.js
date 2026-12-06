@@ -41,6 +41,7 @@ export default {
   'status.folderEmpty': 'No photos found in the picked folder.',
   'status.savedTime': 'Capture time saved and verified.',
   'status.timeNotStored': 'Capture time did not save as expected; the file was not changed.',
+  'status.notVerified': 'The change was not verified; the file was not changed.',
   'status.offsetNotStored': 'Capture time saved, but this format did not store the time offset.',
   'status.gpsRemoved': 'Removed {count} GPS tag(s) and verified none remain.',
   'status.gpsNone': 'No GPS tags were present; the file was left as is.',

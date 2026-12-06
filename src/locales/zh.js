@@ -41,6 +41,7 @@ export default {
   'status.folderEmpty': '所选文件夹中没有照片。',
   'status.savedTime': '拍摄时间已保存并校验。',
   'status.timeNotStored': '拍摄时间未按预期保存；文件未改动。',
+  'status.notVerified': '改动未通过校验；文件未改动。',
   'status.offsetNotStored': '拍摄时间已保存，但此格式未存储时区偏移。',
   'status.gpsRemoved': '已删除 {count} 个 GPS 标签，并校验无残留。',
   'status.gpsNone': '文件不含 GPS 标签，未做改动。',

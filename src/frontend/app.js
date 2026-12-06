@@ -97,7 +97,9 @@ function gpsKeys(tags) {
     const group = key.slice(0, cut)
     const tag = key.slice(cut + 1)
     if (group === 'Composite') return false
-    return /^GPS/i.test(tag) || tag === 'Location' || tag === 'LocationCreated'
+    // XMP IPTC Extension names coordinates LocationCreatedGPSLatitude, so match
+    // GPS anywhere in the tag, not only at the start.
+    return tag.includes('GPS') || tag === 'Location' || tag === 'LocationCreated'
   })
 }
 
@@ -137,6 +139,14 @@ async function addFromFolder() {
     setStatus(t('status.noPicker'))
     return
   }
+  // Remember the roots before the picker so the folder just granted can be
+  // told apart from an older root with the same label.
+  let knownRoots = []
+  try {
+    knownRoots = await fs.roots()
+  } catch {
+    knownRoots = []
+  }
   let handle
   try {
     handle = await window.showDirectoryPicker({ mode: 'readwrite' })
@@ -147,13 +157,17 @@ async function addFromFolder() {
   setStatus(t('status.loading'))
   try {
     const roots = await fs.roots()
-    const root = roots.find(
+    const candidates = roots.filter(
       (candidate) =>
-        candidate.label === handle.name &&
         candidate.mode === 'writable' &&
         candidate.source !== 'place' &&
         candidate.source !== 'private',
     )
+    const known = new Set(knownRoots.map((root) => root.id))
+    const fresh = candidates.filter((root) => !known.has(root.id))
+    const root =
+      (fresh.length === 1 ? fresh[0] : null) ??
+      candidates.find((candidate) => candidate.label === handle.name)
     if (!root) throw new Error(t('status.noRoot', { name: handle.name }))
     const found = await listFolder(root.id)
     if (found.length === 0) {
@@ -234,6 +248,7 @@ function clearAll() {
 // ---------------------------------------------------------------------------
 
 async function select(index) {
+  if (state.busy) return
   if (index < 0 || index >= state.items.length) return
   state.active = index
   renderList()
@@ -567,9 +582,12 @@ function filterMeta() {
 // ---------------------------------------------------------------------------
 
 // Record the prior bytes for undo, swap in the new metadata, and diff tags.
+// The undo bytes come from the read that produced the edited file, not from
+// whatever is selected now: a concurrent change or a selection switch must not
+// make Undo write the wrong bytes.
 function commitEdit(item, result) {
   const priorTags = current?.meta?.tags || {}
-  const priorBytes = current?.bytes ?? null
+  const priorBytes = result.beforeBytes ?? current?.bytes ?? null
   item.undoBytes = priorBytes
   item.canUndo = priorBytes != null
   item.meta = result.meta
@@ -746,8 +764,15 @@ async function runBatch() {
         item.meta = result.meta
         item.size = result.size
         item.state = 'done'
-        item.undoBytes = result.beforeBytes
-        item.canUndo = result.beforeBytes != null
+        // Undo restores the active photo only, so keep prior bytes for that one
+        // item instead of retaining every original in a large batch.
+        if (state.items[state.active] === item) {
+          item.undoBytes = result.beforeBytes
+          item.canUndo = result.beforeBytes != null
+        } else {
+          item.undoBytes = null
+          item.canUndo = false
+        }
         item.diff = diffTags(priorTags, result.meta.tags)
         if (state.items[state.active] === item) {
           current = {
@@ -768,7 +793,7 @@ async function runBatch() {
       } else {
         item.state = 'error'
         item.error = 'not verified'
-        appendResult(item.name, 'fail', t('status.timeNotStored'))
+        appendResult(item.name, 'fail', t('status.notVerified'))
         failed++
       }
     } catch (error) {

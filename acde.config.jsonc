@@ -120,7 +120,7 @@
         },
         "required": ["total", "results"]
       },
-      "annotations": { "destructive": false, "toolRisk": "risky" },
+      "annotations": { "destructive": true, "toolRisk": "destructive" },
       "longRunning": true
     }
   ]

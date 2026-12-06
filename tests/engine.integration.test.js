@@ -41,6 +41,14 @@ maybe('real ExifTool engine', () => {
     expect(result.data.length).toBeGreaterThan(0)
   })
 
+  test('updateTime clears an offset that the caller left out', async () => {
+    const withOffset = await engine.updateTime(JPEG, 'sample.jpg', '2020:01:02 03:04:05+08:00')
+    const cleared = await engine.updateTime(withOffset.data, 'sample.jpg', '2021:05:06 07:08:09')
+    expect(cleared.verified).toBe(true)
+    expect(cleared.offsetStored).toBe(true)
+    expect(cleared.after).toBe('2021:05:06 07:08:09')
+  })
+
   test('removeGps clears GPS tags and verifies none remain', async () => {
     const bin = binaries()
     const withGps = await engine.updateTime(JPEG, 'sample.jpg', '2020:01:02 03:04:05')
@@ -64,6 +72,52 @@ maybe('real ExifTool engine', () => {
     expect(removed.verified).toBe(true)
     expect(removed.remaining).toEqual([])
     expect(removed.removed.length).toBeGreaterThan(0)
+  })
+
+  test('inspect reports signed coordinates from the hemisphere refs', async () => {
+    const bin = binaries()
+    const { mkdtempSync, writeFileSync } = await import('node:fs')
+    const { tmpdir } = await import('node:os')
+    const dir = mkdtempSync(join(tmpdir(), 'pos-'))
+    const file = join(dir, 'south.jpg')
+    writeFileSync(file, JPEG)
+    await run(bin.perl, [
+      bin.exiftool,
+      '-overwrite_original',
+      '-GPSLatitude=33.8688',
+      '-GPSLatitudeRef=S',
+      '-GPSLongitude=151.2093',
+      '-GPSLongitudeRef=E',
+      file,
+    ])
+    const { readFileSync } = await import('node:fs')
+    const meta = await engine.inspect(readFileSync(file), 'south.jpg')
+    expect(meta.position?.lat).toBeCloseTo(-33.8688, 3)
+    expect(meta.position?.lon).toBeCloseTo(151.2093, 3)
+  })
+
+  test('removeGps clears XMP IPTC Extension coordinates too', async () => {
+    const bin = binaries()
+    const { mkdtempSync, writeFileSync, readFileSync } = await import('node:fs')
+    const { tmpdir } = await import('node:os')
+    const dir = mkdtempSync(join(tmpdir(), 'iptc-gps-'))
+    const file = join(dir, 'iptc.jpg')
+    writeFileSync(file, JPEG)
+    await run(bin.perl, [
+      bin.exiftool,
+      '-overwrite_original',
+      '-GPSLatitude=37.7749',
+      '-GPSLatitudeRef=N',
+      '-GPSLongitude=122.4194',
+      '-GPSLongitudeRef=W',
+      '-XMP-iptcExt:LocationCreatedGPSLatitude=37.7749',
+      '-XMP-iptcExt:LocationCreatedGPSLongitude=122.4194',
+      file,
+    ])
+    const removed = await engine.removeGps(readFileSync(file), 'iptc.jpg')
+    expect(removed.verified).toBe(true)
+    expect(removed.remaining).toEqual([])
+    expect(removed.removed).toContain('XMP-iptcExt:LocationCreatedGPSLatitude')
   })
 })
 
