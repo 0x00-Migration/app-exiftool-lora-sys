@@ -1,5 +1,12 @@
 # 候选产物验收记录（cd51a3d）
 
+> **历史候选记录。** 本文件只覆盖合并前候选 `cd51a3d`。最终交付对象是 `main` 上的
+> `e77943a` / tag `v1.0.0`；最终产物、三轮 E2E、action 审批与落盘回读记录在 Release
+> `v1.0.0` 的 `acceptance-evidence-e77943a.zip`（SHA-256
+> `2d63715207febb6d2c4bf27596f42983e71f90da10a5e1d7af11d0e54aad5f8d`）与
+> `0x00-Migration/enroll` Issue #280。候选与最终的批量结果（3/3 vs 2/2）和审批编号
+> （`operate-4/5` vs `operate-3/4`）不同；不要把本文件的数字当作最终数据。
+
 记录时间：2026-12-07。状态只用 PASS / FAIL / BLOCKED / UNVERIFIED。
 本文件只记录实际执行的命令与看到的结果。所有时间均为客户机本地时间。
 
