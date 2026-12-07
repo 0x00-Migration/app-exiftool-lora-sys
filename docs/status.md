@@ -1,5 +1,12 @@
 # 阶段状态报告
 
+> **历史候选记录（`cd51a3d`）。** 本文件的 §2、§4、§5、§7 记录的是合并前的候选产物
+> `cd51a3d`，不是最终交付对象。最终交付对象是 `main` 上的 `e77943a` / tag `v1.0.0`；
+> 最终产物、三轮 E2E 与 action 结果记录在 Release `v1.0.0` 的
+> `acceptance-evidence-e77943a.zip` 与 `0x00-Migration/enroll` Issue #280。候选与最终的
+> 批量结果不同（候选 3/3，最终 2/2），审批编号也不同（候选 `operate-4/5`，最终
+> `operate-3/4`）。不要把本文件的候选数据当作最终数据。
+
 记录时间：2026-12-07。状态只用 PASS / FAIL / BLOCKED / UNVERIFIED。
 本文件只记录**实际执行**的命令与结果；未执行的项明确标注 BLOCKED / UNVERIFIED。
 
@@ -43,9 +50,9 @@ Actions Artifact 重新安装并执行三轮桌面 E2E；结果记录在 Release
 | M2 | 随包 ExifTool 引擎读写与校验 | PASS | §4 引擎集成测试、§6 actions |
 | M3 | `acde:fs` 文件访问全链路 | PASS | §4 三轮桌面 E2E |
 | M4 | 四项新增功能（上游差异审计后） | PASS | §4 E2E 覆盖搜索、差异、撤销、地图 |
-| M5 | 正式交付 | BLOCKED | 产物、安装与三轮 E2E 已完成；PR 合并、Tag、Release 需用户授权 |
+| M5 | 正式交付 | PASS | `e77943a` / tag `v1.0.0`；main CI run `47734683621`；Release 与 Issue #280 记录最终产物、2161 文件 manifest、三轮 E2E 与 4 个 action |
 
-## 4. 自动化验证（最终产物）
+## 4. 自动化验证（候选产物 `cd51a3d`，历史）
 
 在 acam-lab 的项目目录执行：
 
@@ -96,7 +103,7 @@ gamma.jpg  DateTimeOriginal 2022:01:02 03:04:05  GPS: 无
 录像轮生成 APNG 10,246,681 字节（1280×800，4 fps）；证据包 SHA-256
 `d33e0b667430acc7745a4efad729d2f23725c04340de8b764d157e30502cf496`。
 
-## 5. 总管 actions（acdev 1.2.3，最终产物）
+## 5. 总管 actions（候选产物 `cd51a3d`，历史）
 
 命令形式：`acdev action exiftool <action> '<json>' --session vm`。
 参数使用根 id + 相对路径；`root` 省略时默认 `pictures`。
@@ -154,4 +161,13 @@ gamma.jpg  DateTimeOriginal 2022:01:02 03:04:05  GPS: 无
   已冻结的候选产物不含该脚本，未改动产物。
 - `.github/workflows/check.yml` 在基线 `5199ca5` 之上有 2 行改动（`acdev check` 前执行
   `sh scripts/fetch-binaries.sh`），属于官方工作流修改，需用户单独确认。
-- PR 合并、Tag、Release：BLOCKED，等待用户授权。
+- PR 合并、Tag、Release：已完成。PR #10 合并到 `e77943a`，tag `v1.0.0` 指向同一提交，
+  Release `v1.0.0` 已发布；保留历史记录，不再重发。
+- 最终产物（`e77943a`）与候选的差异：最终批量 action 为 2/2，审批编号 `operate-3/4`；
+  候选为 3/3，审批编号 `operate-4/5`。最终证据以 Release `v1.0.0` 与 Issue #280 为准。
+- 官方“数据不丢”（改设置→退出→重开→逐项比对）：应用无设置项，未执行，UNVERIFIED。
+- 官方“跑得稳”（第二遍使用第一遍留下的数据）：三轮 E2E 每轮重建夹具，未单独执行，
+  UNVERIFIED。
+- 总管 +10（GUI 操作）与 +15（自然语言调用）：没有单独 trace / 录像，UNVERIFIED；
+  4 个 action 已跑通。
+- 包内许可证文本缺口见 `THIRD_PARTY_NOTICES.md` 的“Package-level notice gaps”。
