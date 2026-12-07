@@ -151,3 +151,9 @@ RT=/home/tester/exiftool-pkg/web/runtime
 
 完整证据包大小 21,420,797 字节，SHA-256
 `d33e0b667430acc7745a4efad729d2f23725c04340de8b764d157e30502cf496`。
+
+## 8. 正式交付对象
+
+正式交付以授权合并后的 `main` 固定提交为唯一验收对象，使用该提交的 GitHub
+Actions Artifact 重新安装并执行三轮桌面 E2E。最终产物 ID、SHA-256、安装校验、
+E2E 计时与 action 结果记录在 Release `v1.0.0` 与认领 Issue #280。

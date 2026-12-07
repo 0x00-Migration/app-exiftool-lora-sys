@@ -31,6 +31,10 @@
 归档 SHA-256 与 GitHub digest 一致。装入客户机后 manifest 校验 2161 个文件
 全部匹配（`ok=2161 bad=0`）。详见 `docs/evidence/candidate-cd51a3d/README.md`。
 
+正式交付以授权合并后的 `main` 固定提交为唯一验收对象，使用该提交的 GitHub
+Actions Artifact 重新安装并执行三轮桌面 E2E；结果记录在 Release `v1.0.0`
+与认领 Issue #280。
+
 ## 3. 里程碑
 
 | 里程碑 | 内容 | 状态 | 证据 |
