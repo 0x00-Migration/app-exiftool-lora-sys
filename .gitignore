@@ -1,2 +1,7 @@
 node_modules/
 .acde/
+# Fetched per-platform Perl + ExifTool runtime (scripts/fetch-binaries.sh).
+public/runtime/
+# Local run artifacts
+*.log
+.DS_Store

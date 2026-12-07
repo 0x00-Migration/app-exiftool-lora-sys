@@ -2,21 +2,143 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <title>My App</title>
-    <style>
-      :root { color-scheme: light dark }
-      body { margin: 0; padding: 32px; font: 15px/1.5 system-ui, sans-serif; color: #1f1d26; background: #f6f5fa }
-      h1 { margin: 0 0 8px; font-size: 22px }
-      @media (prefers-color-scheme: dark) {
-        body { color: #e8e6f0; background: #1f1d26 }
-      }
-    </style>
+    <title>ExifTool</title>
+    <link rel="stylesheet" href="./src/app.css" />
   </head>
   <body>
-    <h1>My App</h1>
-    <p data-i18n="intro"></p>
-    <p id="status"></p>
+    <header class="topbar">
+      <div class="brand">
+        <h1>ExifTool</h1>
+        <span class="sub" data-i18n="app.subtitle"></span>
+      </div>
+      <div class="topbar-actions">
+        <span class="engine" id="engine" role="status" aria-live="polite"></span>
+        <button class="btn" id="browse-pictures" data-i18n="action.browsePictures"></button>
+        <button class="btn primary" id="pick-folder" data-i18n="action.pickFolder"></button>
+      </div>
+    </header>
+
+    <section class="empty" id="empty">
+      <h2 data-i18n="empty.title"></h2>
+      <p data-i18n="empty.hint"></p>
+    </section>
+
+    <main class="grid" id="workspace" hidden>
+      <aside class="rail" aria-labelledby="rail-title">
+        <div class="rail-head">
+          <h2 id="rail-title"><span data-i18n="panel.photos"></span> <span class="count" id="count">0</span></h2>
+          <button class="btn ghost small" id="clear" data-i18n="action.clear"></button>
+        </div>
+        <ul class="file-list" id="file-list" role="listbox" aria-labelledby="rail-title" tabindex="0"></ul>
+      </aside>
+
+      <section class="stage" aria-label="Preview">
+        <div class="preview-wrap" id="preview-wrap">
+          <span class="placeholder" data-i18n="panel.preview"></span>
+        </div>
+        <dl class="facts" id="facts"></dl>
+
+        <div class="warnings" id="warnings" hidden>
+          <h3 data-i18n="warnings.title"></h3>
+          <ul id="warnings-list"></ul>
+        </div>
+
+        <div class="op-group">
+          <h3 data-i18n="panel.captureTime"></h3>
+          <div class="row">
+            <label class="field">
+              <span data-i18n="field.datetime"></span>
+              <input type="text" id="dt" placeholder="YYYY-MM-DD HH:MM:SS" autocomplete="off" spellcheck="false" />
+            </label>
+            <label class="field">
+              <span data-i18n="field.offset"></span>
+              <input type="text" id="offset" list="offset-options" placeholder="+08:00" autocomplete="off" spellcheck="false" />
+            </label>
+            <button class="btn primary" id="save-time" data-i18n="btn.saveTime"></button>
+          </div>
+        </div>
+
+        <div class="op-group">
+          <h3 data-i18n="panel.gps"></h3>
+          <div class="row">
+            <span class="muted" id="gps-summary">—</span>
+            <a class="map-link" id="gps-map" target="_blank" rel="noopener noreferrer" data-i18n="gps.openMap" hidden></a>
+            <button class="btn danger" id="remove-gps" data-i18n="btn.removeGps"></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="meta" aria-labelledby="meta-title">
+        <div class="meta-head">
+          <h2 id="meta-title" data-i18n="panel.metadata"></h2>
+          <input type="search" id="search" data-i18n-placeholder="field.search" aria-label="Search tags or values" />
+        </div>
+        <div class="changes" id="changes" hidden>
+          <div class="changes-head">
+            <h3 data-i18n="panel.changes"></h3>
+            <button class="btn ghost small" id="undo" data-i18n="action.undo" disabled></button>
+          </div>
+          <ul id="changes-list"></ul>
+        </div>
+        <div class="meta-groups" id="meta-groups"></div>
+      </section>
+    </main>
+
+    <div class="batchbar" id="batchbar" hidden>
+      <div class="batch-controls">
+        <label class="field">
+          <span data-i18n="batch.operation"></span>
+          <select id="batch-op">
+            <option value="set_capture_time" data-i18n="op.setTime"></option>
+            <option value="remove_gps" data-i18n="op.removeGps"></option>
+          </select>
+        </label>
+        <label class="field" id="batch-dt-field">
+          <span data-i18n="field.datetime"></span>
+          <input type="text" id="batch-dt" placeholder="YYYY-MM-DD HH:MM:SS" autocomplete="off" spellcheck="false" />
+        </label>
+        <label class="field" id="batch-offset-field">
+          <span data-i18n="field.offset"></span>
+          <input type="text" id="batch-offset" list="offset-options" placeholder="+08:00" autocomplete="off" spellcheck="false" />
+        </label>
+        <button class="btn primary" id="batch-run" data-i18n="btn.processAll"></button>
+        <button class="btn ghost" id="batch-cancel" hidden data-i18n="confirm.cancel"></button>
+      </div>
+      <div class="batch-progress">
+        <progress id="progress" value="0" max="0"></progress>
+        <span id="progress-text"></span>
+      </div>
+      <div class="batch-results" id="batch-results" aria-live="polite"></div>
+    </div>
+
+    <footer class="statusbar">
+      <span id="status" role="status" aria-live="polite"></span>
+    </footer>
+
+    <datalist id="offset-options">
+      <option value="+08:00"></option>
+      <option value="+00:00"></option>
+      <option value="+09:00"></option>
+      <option value="+05:30"></option>
+      <option value="+01:00"></option>
+      <option value="+02:00"></option>
+      <option value="-05:00"></option>
+      <option value="-08:00"></option>
+    </datalist>
+
+    <dialog class="confirm" id="confirm" aria-labelledby="confirm-title">
+      <div class="dlg-body">
+        <h2 id="confirm-title" data-role="title"></h2>
+        <p data-role="body"></p>
+      </div>
+      <div class="dlg-actions">
+        <button class="btn ghost" data-role="cancel" data-i18n="confirm.cancel"></button>
+        <button class="btn danger" data-role="ok" data-i18n="confirm.ok"></button>
+      </div>
+    </dialog>
+
     <script type="module" src="./src/main.js"></script>
   </body>
 </html>

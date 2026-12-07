@@ -1,5 +1,10 @@
-import { locale, t, translate } from './i18n.js'
+import { translate } from './i18n.js'
+import { mount } from './frontend/app.js'
+import { registerActions } from './frontend/actions.js'
 
 translate()
-const time = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date())
-document.querySelector('#status').textContent = t('status', { language: navigator.language, time })
+mount()
+// Actions are the 总管 entry point: if registration fails, say so instead of
+// leaving the app running with silently missing actions.
+const actionsReady = await registerActions()
+if (!actionsReady) console.error('ExifTool actions did not register')
